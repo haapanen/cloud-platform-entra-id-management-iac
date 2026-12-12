@@ -1,0 +1,85 @@
+# yaml-language-server: $schema=../../schemas/project.schema.json
+name: notes
+description: Notes application.
+
+code_owners:
+  - "@contoso/notes-team"
+
+owners:
+  - carol@contoso.com
+
+applications:
+  # CI/CD workload identity -> sp-notes-deploy-{dev,prod}
+  - name: deploy
+    type: service_principal
+    environments: [dev, prod]
+    federated_credentials:
+      - repository: contoso/notes
+
+  # Backend API -> app-notes-api-{dev,prod}
+  - name: api
+    type: application
+    description: Notes REST API.
+    environments: [dev, prod]
+    # Only principals assigned to a role (outside this repo) get a token.
+    assignment_required: true
+    api:
+      scopes:
+        - value: Notes.ReadWrite
+          display_name: Read and write notes
+      app_roles:
+        - value: Notes.Editor
+          display_name: Editor
+          description: Can create and edit notes.
+          allowed_member_types: [User]
+        - value: Notes.Viewer
+          display_name: Viewer
+          description: Can read notes.
+          allowed_member_types: [User]
+  # Server-rendered web app -> app-notes-web-{dev,prod}
+  # Confidential client: client secret rotated by Terraform and stored as
+  # app-notes-web-<env>-client-secret in the environment's vault.
+  - name: web
+    type: application
+    description: Notes web app.
+    environments: [dev, prod]
+    web:
+      redirect_uris:
+        dev:
+          - https://notes.dev.contoso.com/signin-oidc
+          - http://localhost:5000/signin-oidc
+        prod:
+          - https://notes.contoso.com/signin-oidc
+      logout_urls:
+        dev: https://notes.dev.contoso.com/signout-oidc
+        prod: https://notes.contoso.com/signout-oidc
+    group_membership_claims: [SecurityGroup]
+    api_permissions:
+      - api: MicrosoftGraph
+        delegated: [openid, profile, User.Read]
+      - api: app-notes-api-{env}
+        delegated: [Notes.ReadWrite]
+    credential:
+      type: client_secret
+      rotation_days: 90
+      key_vaults:
+        dev: /subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-notes-dev/providers/Microsoft.KeyVault/vaults/kv-notes-dev
+        prod: /subscriptions/22222222-2222-2222-2222-222222222222/resourceGroups/rg-notes-prod/providers/Microsoft.KeyVault/vaults/kv-notes-prod
+
+  # Background job that links notes to todos -> sp-notes-sync-{dev,prod}
+  # Runs on-premises, so it authenticates with a Key Vault certificate
+  # (sp-notes-sync-<env>-cert). Requests Todos.Read.All on the todos API;
+  # the grant (admin consent) happens outside this repo.
+  - name: sync
+    type: service_principal
+    description: Links notes to todos.
+    environments: [dev, prod]
+    api_permissions:
+      - api: app-todos-api-{env}
+        application: [Todos.Read.All]
+    credential:
+      type: certificate
+      validity_months: 12
+      key_vaults:
+        dev: /subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-notes-dev/providers/Microsoft.KeyVault/vaults/kv-notes-dev
+        prod: /subscriptions/22222222-2222-2222-2222-222222222222/resourceGroups/rg-notes-prod/providers/Microsoft.KeyVault/vaults/kv-notes-prod

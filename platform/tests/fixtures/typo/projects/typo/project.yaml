@@ -1,0 +1,8 @@
+name: typo
+code_owners: ["@contoso/demo-team"]
+owners: [dana@contoso.com]
+applications:
+  - name: api
+    type: service_principal
+    environments: [dev]
+    enviroment: prod

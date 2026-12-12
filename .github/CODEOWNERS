@@ -1,0 +1,18 @@
+# Validated by platform/projects.tf on every plan:
+#   * the '*' rule must come first
+#   * the platform team must own /.github/, /bootstrap/, /platform/, /modules/
+#   * every projects/<name>/ needs exactly one '/projects/<name>/' rule whose
+#     owners equal code_owners in projects/<name>/project.yaml
+#   * no sub-path rules under a project, no broad rules after project rules
+
+*                @contoso/platform-team
+
+/.github/        @contoso/platform-team
+/bootstrap/      @contoso/platform-team
+/platform/       @contoso/platform-team
+/modules/        @contoso/platform-team
+/schemas/        @contoso/platform-team
+
+# ---- projects -------------------------------------------------------------
+/projects/todos/  @contoso/todos-team
+/projects/notes/  @contoso/notes-team

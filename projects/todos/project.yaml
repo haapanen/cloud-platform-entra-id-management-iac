@@ -1,0 +1,81 @@
+# yaml-language-server: $schema=../../schemas/project.schema.json
+name: todos
+description: Todo list application.
+
+# Must match the /projects/todos/ line in .github/CODEOWNERS exactly.
+code_owners:
+  - "@contoso/todos-team"
+
+# Entra ID users that become owners of every identity in this project.
+owners:
+  - alice@contoso.com
+  - bob@contoso.com
+
+applications:
+  # CI/CD workload identity -> sp-todos-deploy-{dev,test,prod}
+  # Federated only: trusts repo:contoso/todos:environment:<env>.
+  - name: deploy
+    type: service_principal
+    description: Deploys the todos app from GitHub Actions.
+    environments: [dev, test, prod]
+    federated_credentials:
+      - repository: contoso/todos
+
+  # Backend API -> app-todos-api-{dev,test,prod}, identifier api://<client-id>
+  - name: api
+    type: application
+    description: Todos REST API.
+    environments: [dev, test, prod]
+    # Only principals assigned to one of the roles below can get a token.
+    # Assignments (who holds which role) are made outside this repo.
+    assignment_required: true
+    api:
+      # Delegated scopes: what a client may do on behalf of a user.
+      scopes:
+        - value: Todos.Read
+          display_name: Read todos
+          description: Read the signed-in user's todos.
+        - value: Todos.ReadWrite
+          display_name: Read and write todos
+          description: Create, update and delete the signed-in user's todos.
+
+      # App roles: what can be authorized. Who holds them is assigned
+      # outside this repo (Entra admin center, access packages, ...).
+      app_roles:
+        - value: Todos.User
+          display_name: Todos user
+          description: Can manage their own todos.
+          allowed_member_types: [User]
+        - value: Todos.Admin
+          display_name: Todos administrator
+          description: Can manage all todos and lists.
+          allowed_member_types: [User]
+        # Service-to-service: the notes sync job requests this role in its
+        # api_permissions; an admin grants it (admin consent).
+        - value: Todos.Read.All
+          display_name: Read all todos
+          description: Daemon access to read all todos.
+          allowed_member_types: [Application]
+
+  # Single-page web client -> app-todos-web-{dev,test,prod}
+  - name: web
+    type: application
+    description: Todos single-page web client.
+    environments: [dev, test, prod]
+    spa:
+      redirect_uris:
+        dev:
+          - https://todos.dev.contoso.com/
+          - http://localhost:5173/
+        test:
+          - https://todos.test.contoso.com/
+        prod:
+          - https://todos.contoso.com/
+    optional_claims:
+      id_token: [email, preferred_username]
+    api_permissions:
+      - api: MicrosoftGraph
+        delegated: [openid, profile, User.Read]
+      # {env} resolves per environment: web-dev -> api-dev, web-prod -> api-prod
+      - api: app-todos-api-{env}
+        delegated: [Todos.ReadWrite]

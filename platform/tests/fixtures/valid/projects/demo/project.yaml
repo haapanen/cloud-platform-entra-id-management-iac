@@ -1,0 +1,9 @@
+name: demo
+code_owners: ["@contoso/demo-team"]
+owners: [dana@contoso.com]
+applications:
+  - name: api
+    type: service_principal
+    environments: [dev]
+    federated_credentials:
+      - repository: contoso/demo

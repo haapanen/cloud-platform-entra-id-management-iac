@@ -1,0 +1,6 @@
+/projects/demo/ @contoso/demo-team
+*            @contoso/platform-team
+/.github/    @contoso/platform-team
+/bootstrap/  @contoso/platform-team
+/platform/   @contoso/platform-team
+/modules/    @contoso/platform-team
